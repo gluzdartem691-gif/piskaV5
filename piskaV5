@@ -1,0 +1,173 @@
+-- Swin & Jack | Jailbreak AUTO-DRIVE VIP (v5)
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+
+-- UI
+local gui = Instance.new("ScreenGui")
+gui.Name = "SwinAutoDrive"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 260, 0, 420)
+Main.Position = UDim2.new(0.5, -130, 0.5, -210)
+Main.BackgroundColor3 = Color3.fromRGB(10, 20, 40)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = gui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.BackgroundColor3 = Color3.fromRGB(0, 100, 255)
+Title.Text = "Jailbreak | AUTO-DRIVE v5"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 16
+Title.Parent = Main
+
+local SelectedTarget = "Bank"
+local TargetPositions = {
+    ["Bank"] = Vector3.new(-240, 15, -65),
+    ["Jewelry"] = Vector3.new(-105, 15, 10),
+    ["Museum"] = Vector3.new(280, 15, -45)
+}
+
+-- Кнопки
+local function CreateBtn(text, yPos, color, callback)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(0.9, 0, 0, 35)
+    Btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    Btn.BackgroundColor3 = color
+    Btn.Text = text
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.SourceSansBold
+    Btn.TextSize = 14
+    Btn.Parent = Main
+    Btn.MouseButton1Click:Connect(callback)
+end
+
+-- Выбор цели
+local Label = Instance.new("TextLabel")
+Label.Size = UDim2.new(0.9, 0, 0, 20)
+Label.Position = UDim2.new(0.05, 0, 0, 40)
+Label.BackgroundTransparency = 1
+Label.Text = "--- КУДА ЕДЕМ? ---"
+Label.TextColor3 = Color3.fromRGB(200, 200, 200)
+Label.Font = Enum.Font.SourceSansBold
+Label.Parent = Main
+
+local function TargetBtn(name, xPos, yPos)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(0.42, 0, 0, 30)
+    Btn.Position = UDim2.new(xPos, 0, 0, yPos)
+    Btn.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    Btn.Text = name
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.SourceSansBold
+    Btn.Parent = Main
+    Btn.MouseButton1Click:Connect(function()
+        SelectedTarget = name
+        Btn.BackgroundColor3 = Color3.fromRGB(0, 100, 255)
+        task.wait(0.2)
+        Btn.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    end)
+end
+
+TargetBtn("Bank", 0.05, 65)
+TargetBtn("Jewelry", 0.53, 65)
+TargetBtn("Museum", 0.05, 100)
+TargetBtn("Oil Rig", 0.53, 100)
+
+-- Кнопка Сесть в тачку
+CreateBtn("1. Сесть в ближайшую тачку", 145, Color3.fromRGB(200, 150, 0), function()
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local hrp = char.HumanoidRootPart
+    local closestSeat, dist = nil, math.huge
+    
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("VehicleSeat") then
+            local d = (hrp.Position - v.Position).Magnitude
+            if d < dist then dist = d; closestSeat = v end
+        end
+    end
+    
+    if closestSeat then
+        -- Телепорт в сиденье
+        hrp.CFrame = closestSeat.CFrame + Vector3.new(0, 2, 0)
+    end
+end)
+
+-- Кнопка Погнали (Автопилот)
+CreateBtn("2. ПОГНАЛИ (Автопилот)", 190, Color3.fromRGB(0, 200, 100), function()
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    local targetPos = TargetPositions[SelectedTarget]
+    -- Ищем объект в памяти для точной координаты
+    local obj = workspace:FindFirstChild(SelectedTarget)
+    if obj then targetPos = obj:GetPivot().Position end
+    
+    -- Ищем тачку, в которой сидим
+    local vehicle = nil
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("VehicleSeat") and v.Occupant == char.Humanoid then
+            vehicle = v.Parent
+            break
+        end
+    end
+
+    if vehicle then
+        -- Плавный полет тачки к цели (чтобы физика не крашнулась)
+        local driveSeat = vehicle:FindFirstChildWhichIsA("VehicleSeat")
+        if driveSeat then
+            local tweenInfo = TweenInfo.new(3, Enum.EasingStyle.Linear)
+            local tween = TweenService:Create(driveSeat, tweenInfo, {CFrame = CFrame.new(targetPos + Vector3.new(0, 5, 0))})
+            tween:Play()
+        else
+            -- Если вдруг сиденье не нашли, телепортируемся пешком
+            char.HumanoidRootPart.CFrame = CFrame.new(targetPos)
+        end
+    else
+        -- Если не в тачке, просто телепорт
+        char.HumanoidRootPart.CFrame = CFrame.new(targetPos)
+    end
+end)
+
+-- Кнопка Авто-Роб
+CreateBtn("3. Включить Auto-Rob", 235, Color3.fromRGB(200, 0, 0), function()
+    -- Просто спамим промптами вокруг
+    for i = 1, 20 do
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            for _, v in pairs(workspace:GetDescendants()) do
+                if v:IsA("ProximityPrompt") and v.Enabled then
+                    if v.Parent and v.Parent:IsA("BasePart") and (hrp.Position - v.Parent.Position).Magnitude < 25 then
+                        fireproximityprompt(v)
+                    end
+                end
+            end
+        end
+        task.wait(0.1)
+    end
+end)
+
+-- Кнопка God Mode
+local GodMode = false
+CreateBtn("4. God Mode: OFF", 280, Color3.fromRGB(100, 0, 0), function(btn)
+    GodMode = not GodMode
+    btn.Text = "4. God Mode: " .. (GodMode and "ON" or "OFF")
+    btn.BackgroundColor3 = GodMode and Color3.fromRGB(0, 150, 70) or Color3.fromRGB(100, 0, 0)
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        local char = LocalPlayer.Character
+        if GodMode and char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.Health = char.Humanoid.MaxHealth
+        end
+    end
+end)
